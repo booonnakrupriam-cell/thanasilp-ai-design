@@ -1,6 +1,5 @@
-"""Private AI image studio for Thanasilp AI Design."""
+"""Direct AI image studio for Thanasilp AI Design."""
 import base64
-import hmac
 import math
 import os
 import time
@@ -87,21 +86,22 @@ def render():
     <div class="ai-hero"><b>THANASILP • AI STUDIO</b><h1>ธนศิลป์ AI Design Pro</h1>
     สร้างป้ายและแก้ไขภาพในเว็บไซต์เดียว · ส่งออก PNG สำหรับงานพิมพ์</div>
     """, unsafe_allow_html=True)
-    key, password = secret("OPENAI_API_KEY"), secret("AI_STUDIO_PASSWORD")
-    configured = bool(key and len(password) >= 12)
-    if not configured:
-        st.warning("ยังไม่เปิดใช้งาน AI จริง • เจ้าของร้านต้องตั้งค่า API Key และรหัสผ่านอย่างน้อย 12 ตัวใน Streamlit Secrets")
-        with st.expander("วิธีเปิดระบบสำหรับเจ้าของร้าน"):
-            st.write("Streamlit Cloud → Manage app → Settings → Secrets แล้วเพิ่มค่าด้านล่าง ห้ามใส่คีย์จริงใน GitHub หรือแชท")
-            st.code('OPENAI_API_KEY = "ใส่คีย์ของคุณที่นี่"\nAI_STUDIO_PASSWORD = "ตั้งรหัสผ่านที่เดายากอย่างน้อย12ตัว"', language="toml")
+    # No studio password. Shared billing is deliberately opt-in on a public site.
+    server_key = secret("OPENAI_API_KEY")
+    shared_enabled = secret("AI_STUDIO_ALLOW_SHARED_KEY").lower() in ("true", "1", "yes")
+    key = server_key if shared_enabled else ""
+    if not key:
+        st.info("ไม่ต้องเข้าสู่ระบบหรือกรอกรหัสผ่านเว็บไซต์ • ยังไม่ได้เปิดเครดิต AI ของร้าน")
+        with st.expander("ตั้งค่าการเชื่อมต่อ AI สำหรับเจ้าของร้าน"):
+            st.write("Streamlit Cloud → Manage app → Settings → Secrets")
+            st.code('OPENAI_API_KEY = "ใส่คีย์ของคุณที่นี่"\nAI_STUDIO_ALLOW_SHARED_KEY = true', language="toml")
+            st.warning("เปิดใช้เครดิตร่วมเฉพาะเมื่อจำกัดสิทธิ์เข้าถึงแอปแล้ว หรือยอมรับว่าผู้เข้าชมเว็บไซต์สาธารณะทุกคนสามารถใช้เครดิตร้านได้ ห้ามใส่คีย์จริงใน GitHub หรือแชท")
             st.link_button("สร้าง API Key", "https://platform.openai.com/api-keys")
             st.link_button("ตั้งค่าการชำระเงิน API", "https://platform.openai.com/settings/organization/billing/overview")
+        key = st.text_input("API Key ของผู้ใช้งาน (ถ้าต้องการใช้เครดิตของตนเอง)", type="password", key="ai_studio_personal_key", help="ไม่ใช่รหัสผ่านเว็บไซต์ ใช้เฉพาะคีย์ของบัญชี OpenAI API ที่คุณเป็นเจ้าของ").strip()
     else:
-        with st.expander("เข้าสู่ระบบส่วนตัวของร้าน", expanded=True):
-            entered = st.text_input("รหัสผ่านสตูดิโอ", type="password", key="ai_studio_password_input")
-    authorized = configured and hmac.compare_digest(entered.encode(), password.encode()) if configured else False
-    if configured and not authorized:
-        st.info("กรอกรหัสผ่านที่ถูกต้องเพื่อเปิดปุ่มสร้างภาพ")
+        st.caption("เปิดใช้งาน AI ด้วยเครดิตของร้านแล้ว • ไม่ต้องกรอกรหัสผ่าน")
+    authorized = bool(key)
     left, right = st.columns([1, 1.25], gap="large")
     with left:
         st.subheader("01 · ตั้งค่างานออกแบบ")
