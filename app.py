@@ -248,7 +248,7 @@ st.link_button(
     use_container_width=True,
     type="primary",
 )
-st.caption("สตูดิโอส่วนตัวของร้าน: สร้างภาพ แก้ไขภาพ และดาวน์โหลด PNG ภายในเว็บ (ต้องตั้งค่า API และรหัสผ่านก่อน)")
+st.caption("สร้างภาพ แก้ไขภาพ และดาวน์โหลด PNG ภายในเว็บ ไม่ต้องกรอกรหัสผ่านเว็บไซต์ (ต้องเปิดใช้งาน API ก่อน)")
 
 # One unified homepage entry for both existing image workflows.
 st.link_button(
