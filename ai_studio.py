@@ -4,6 +4,7 @@ import math
 import os
 import time
 from io import BytesIO
+from urllib.parse import quote
 
 import requests
 import streamlit as st
@@ -128,6 +129,17 @@ def render():
             "รายละเอียด: "+detail, "รักษาใบหน้าและโลโก้ตามรูปอ้างอิงให้ใกล้เคียงที่สุด ตรวจสระและวรรณยุกต์ไทย ห้ามใส่ลายน้ำหรือข้อความที่ไม่ได้ขอ",
             "หากเป็นป้าย ให้สร้างภาพหน้าตรงเต็มพื้นที่ ไม่ใช่ภาพจำลองติดตั้งป้าย"
         ])
+        st.markdown("**ใช้บัญชี ChatGPT เดิม (ไม่ต้องใช้ API Key)**")
+        gpt_prompt = prompt + "\nสร้างภาพให้เลย และส่งออก PNG ตามที่ระบบรองรับ"
+        gpt_url = "https://chatgpt.com/?q=" + quote(gpt_prompt, safe="")
+        if len(gpt_url) <= 25000:
+            st.link_button("เปิด ChatGPT พร้อมคำสั่งสร้างป้าย", gpt_url, use_container_width=True)
+        else:
+            st.link_button("เปิด ChatGPT", "https://chatgpt.com/", use_container_width=True)
+            st.caption("คำสั่งยาวเกินลิงก์ ให้คัดลอกจากช่องดูคำสั่ง AI แล้ววางในแชท")
+        st.caption("เปิด ChatGPT โดยใช้บัญชีที่เข้าสู่ระบบอยู่ หากข้อความไม่ขึ้นให้คัดลอกจากช่องดูคำสั่ง AI; ต้องแนบรูปอ้างอิงในแชทใหม่ด้วยตนเอง ภาพจะไม่กลับเข้าเว็บอัตโนมัติ")
+        st.divider()
+        st.markdown("**สร้างภาพในเว็บไซต์ด้วย OpenAI API (ทางเลือก)**")
         st.caption("การสร้าง/แก้ไขส่งข้อมูลและรูปอ้างอิงไปยัง OpenAI และคิดค่าบริการ API ต่อครั้ง")
         clicked = st.button("✦ สร้าง / แก้ไขป้าย AI", type="primary", use_container_width=True, disabled=not authorized)
         if clicked and authorized:
