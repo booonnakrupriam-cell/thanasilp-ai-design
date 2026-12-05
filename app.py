@@ -7,6 +7,17 @@ from photo_presets import GROUPS as PHOTO_PRESET_GROUPS, options_for as photo_pr
 
 st.set_page_config(page_title="ธนศิลป์ AI Design", page_icon="🟠", layout="wide")
 
+# Private direct AI studio; keep all existing tools unchanged.
+if st.query_params.get("studio") == "ai":
+    st.link_button("🏠 กลับเว็บไซต์หลัก", "https://thanasin-ai-design.streamlit.app/")
+    try:
+        from ai_studio import render
+        render()
+    except Exception as exc:
+        st.error("เปิดสตูดิโอ AI ไม่สำเร็จ: " + type(exc).__name__)
+        st.caption("เครื่องมือเดิมยังใช้งานจากหน้าหลักได้")
+    st.stop()
+
 # Standalone PNG converter (does not change existing design tools).
 if st.query_params.get("studio") == "png":
     from png_converter import render_png_converter
@@ -230,6 +241,14 @@ st.markdown("""
 <div class="th-feature"><div class="th-feature-icon">🚚</div><div><b>จัดส่งทั่วไทย</b><br><span>บริการจัดส่งงานสิ่งพิมพ์</span></div></div>
 </div>
 """, unsafe_allow_html=True)
+
+st.link_button(
+    "✦ สร้างป้าย AI โดยตรง • ธนศิลป์ AI Design Pro",
+    "https://thanasin-ai-design.streamlit.app/?studio=ai",
+    use_container_width=True,
+    type="primary",
+)
+st.caption("สตูดิโอส่วนตัวของร้าน: สร้างภาพ แก้ไขภาพ และดาวน์โหลด PNG ภายในเว็บ (ต้องตั้งค่า API และรหัสผ่านก่อน)")
 
 # One unified homepage entry for both existing image workflows.
 st.link_button(
