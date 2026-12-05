@@ -1,4 +1,9 @@
 """ChatGPT sign studio: no paid API requests."""
+import base64
+import re
+import secrets
+import time
+import requests
 from io import BytesIO
 from urllib.parse import quote
 import streamlit as st
@@ -16,6 +21,54 @@ def export_image(raw, w, h, edge, bg):
         canvas.convert("RGB").save(out, format="PNG", dpi=(dpi,dpi))
         return out.getvalue(), dims, dpi
 
+def bridge_config():
+    try:
+        endpoint = str(st.secrets.get("BRIDGE_URL", "")).strip()
+        secret = str(st.secrets.get("BRIDGE_SECRET", "")).strip()
+        gpt = str(st.secrets.get("BRIDGE_GPT_URL", "")).strip()
+        if re.fullmatch(r"https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec", endpoint) and len(secret)>=32 and re.fullmatch(r"https://chatgpt\.com/g/g-[A-Za-z0-9_-]+",gpt):
+            return endpoint,secret,gpt
+    except Exception:
+        pass
+    return None
+
+def bridge_request(config, operation, job):
+    response = requests.post(config[0],json={"operation":operation,"job":job,"secret":config[1]},timeout=(5,15))
+    response.raise_for_status()
+    return response.json()
+
+def normalize_bridge_image(data):
+    if len(data)>8*1024*1024:
+        raise ValueError("Image too large")
+    with Image.open(BytesIO(data)) as im:
+        if im.width*im.height>35_000_000:
+            raise ValueError("Image too large")
+        b=BytesIO()
+        ImageOps.exif_transpose(im).convert("RGBA").save(b,format="PNG")
+        return b.getvalue()
+
+def bridge_status(config):
+    active=bool(config and st.session_state.get("bridge_job") and not st.session_state.get("bridge_raw"))
+    @st.fragment(run_every="5s" if active else None)
+    def poll():
+        if not config or not st.session_state.get("bridge_job") or st.session_state.get("bridge_raw"):
+            return
+        if time.time()>st.session_state.get("bridge_expires",0):
+            st.warning("หมดเวลารับภาพ กรุณาสร้างงานใหม่")
+            return
+        try:
+            result=bridge_request(config,"retrieve",st.session_state["bridge_job"])
+            if result.get("ok") and result.get("ready"):
+                st.session_state["bridge_raw"]=normalize_bridge_image(base64.b64decode(result["base64"],validate=True))
+                st.rerun()
+            elif result.get("ok"):
+                st.info("รอภาพจาก ChatGPT • ระบบตรวจรับภาพทุก 5 วินาทีขณะเปิดหน้าเว็บ")
+            else:
+                st.warning("ยังรับภาพไม่ได้: งานอาจหมดอายุหรือยังไม่ได้ลงทะเบียน")
+        except Exception:
+            st.warning("ยังเชื่อมต่อระบบรับภาพไม่ได้ จะตรวจใหม่เมื่อหน้าเว็บเปิดอยู่")
+    poll()
+
 def render():
     st.markdown("""
     <style>
@@ -28,6 +81,7 @@ def render():
     จัดคำสั่งสร้างป้ายด้วย ChatGPT · นำภาพกลับมาส่งออก PNG สำหรับงานพิมพ์</div>
     """, unsafe_allow_html=True)
     st.success("ใช้บัญชี ChatGPT ที่มีอยู่ • ไม่ต้องใช้ API Key • ไม่มีค่าบริการ API เพิ่มจากหน้านี้")
+    config = bridge_config()
     left, right = st.columns([1, 1.25], gap="large")
     with left:
         st.subheader("01 · ตั้งค่างานออกแบบ")
@@ -49,6 +103,28 @@ def render():
             "รายละเอียด: "+detail, "รักษาใบหน้าและโลโก้ตามรูปอ้างอิงให้ใกล้เคียงที่สุด ตรวจสระและวรรณยุกต์ไทย ห้ามใส่ลายน้ำหรือข้อความที่ไม่ได้ขอ",
             "หากเป็นป้าย ให้สร้างภาพหน้าตรงเต็มพื้นที่ ไม่ใช่ภาพจำลองติดตั้งป้าย"
         ])
+        st.markdown("**ส่งภาพกลับเว็บไซต์อัตโนมัติ • AI Bridge (ทดลอง)**")
+        if config:
+            if st.button("เริ่มงานรับภาพอัตโนมัติ",type="primary",use_container_width=True):
+                try:
+                    job=secrets.token_hex(32)
+                    if not bridge_request(config,"register",job).get("ok"):
+                        raise ValueError("Registration failed")
+                    st.session_state["bridge_job"]=job
+                    st.session_state["bridge_expires"]=time.time()+30*60
+                    st.session_state["bridge_raw"]=None
+                    st.session_state["bridge_dims"]=(w,h)
+                    st.session_state["bridge_prompt"]=prompt
+                except Exception:
+                    st.error("ลงทะเบียนงานไม่สำเร็จ กรุณาตรวจการตั้งค่าระบบรับภาพ")
+            if st.session_state.get("bridge_job") and time.time()<st.session_state.get("bridge_expires",0):
+                transfer_prompt=st.session_state["bridge_prompt"]+"\nสร้างภาพให้เลย เมื่อเสร็จแล้วให้ส่งภาพล่าสุดด้วย Action upload ไปยังธนศิลป์ AI Bridge โดยใช้ job: "+st.session_state["bridge_job"]+" หลังฉันอนุญาตให้ส่งภาพ"
+                st.link_button("เปิด GPT ธนศิลป์ เพื่อสร้างและส่งภาพ",config[2],use_container_width=True)
+                st.text_area("คัดลอกคำสั่งนี้ไปวางใน GPT ธนศิลป์",value=transfer_prompt,height=180)
+                st.caption("งานรับภาพมีอายุ 30 นาที อาจต้องกดยืนยันใน ChatGPT ก่อนส่งภาพ")
+        else:
+            st.info("ระบบรับภาพอัตโนมัติยังไม่เปิดใช้งานบนเซิร์ฟเวอร์ ระหว่างนี้ใช้ปุ่ม ChatGPT และอัปโหลดภาพเองได้ตามเดิม")
+        st.divider()
         st.markdown("**ใช้บัญชี ChatGPT เดิม (ไม่ต้องใช้ API Key)**")
         gpt_prompt = prompt + "\nสร้างภาพให้เลย และส่งออก PNG ตามที่ระบบรองรับ"
         gpt_url = "https://chatgpt.com/?q=" + quote(gpt_prompt, safe="")
@@ -62,9 +138,12 @@ def render():
             st.text_area("คำสั่งพร้อมคัดลอก", value=gpt_prompt, height=200)
     with right:
         st.subheader("02 · พื้นที่แสดงผลงาน")
-        st.caption("บันทึกภาพที่สร้างเสร็จจาก ChatGPT แล้วอัปโหลดที่นี่ เพื่อแสดงตัวอย่างและดาวน์โหลด PNG")
+        bridge_status(config)
+        if st.session_state.get("bridge_raw"):
+            st.success("ได้รับภาพจาก ChatGPT ผ่าน AI Bridge แล้ว")
+        st.caption("หรือบันทึกภาพที่สร้างเสร็จจาก ChatGPT แล้วอัปโหลดที่นี่ด้วยตนเอง")
         upload = st.file_uploader("นำภาพจาก ChatGPT กลับเข้าเว็บ", type=["png","jpg","jpeg","webp"])
-        raw = None
+        raw = st.session_state.get("bridge_raw")
         if upload is not None:
             try:
                 if upload.size > 20 * 1024 * 1024:
@@ -84,7 +163,7 @@ def render():
             with Image.open(BytesIO(raw)) as im:
                 st.caption(f"ภาพจาก AI: {im.width} × {im.height} px • กรุณาตรวจข้อความและใบหน้าก่อนพิมพ์")
             st.download_button("⬇ ดาวน์โหลด PNG ต้นฉบับ", raw, "thanasilp_ai_original.png", "image/png", use_container_width=True)
-            ew,eh = w,h
+            ew,eh = st.session_state.get("bridge_dims",(w,h)) if upload is None and st.session_state.get("bridge_raw") else (w,h)
             st.write(f"ขนาดงานที่สร้าง {ew:g} × {eh:g} ซม.")
             st.caption("ส่งออกตามสัดส่วนจริง โดยไม่ตัดหรือยืดภาพ (อาจมีขอบสี) • การขยายไม่เพิ่มรายละเอียดจริงเท่าการสร้างภาพความละเอียดสูง")
             bg = st.color_picker("สีขอบพื้นที่ส่วนเกิน", "#ffffff")
