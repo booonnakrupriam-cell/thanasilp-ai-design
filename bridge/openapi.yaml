@@ -1,0 +1,45 @@
+openapi: 3.1.0
+info:
+  title: Thanasilp AI Bridge
+  version: 0.1.0
+  description: Send one user-approved image from ChatGPT to a registered temporary job.
+servers:
+  - url: https://script.google.com
+paths:
+  /macros/s/REPLACE_WITH_DEPLOYMENT_ID/exec:
+    post:
+      operationId: upload
+      summary: Send generated sign image to the owner's website
+      x-openai-isConsequential: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [job, openaiFileIdRefs]
+              properties:
+                job:
+                  type: string
+                  description: The exact 64-character temporary job token supplied by the user.
+                openaiFileIdRefs:
+                  type: array
+                  description: Exactly one generated sign image from this conversation, with the user's permission.
+                  minItems: 1
+                  maxItems: 1
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Upload result. Treat ok=false as failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  message:
+                    type: string
+                  error:
+                    type: string
