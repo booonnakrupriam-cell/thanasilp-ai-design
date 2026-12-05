@@ -243,12 +243,12 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.link_button(
-    "✦ สร้างป้าย AI โดยตรง • ธนศิลป์ AI Design Pro",
+    "✦ สร้างป้ายด้วย ChatGPT • ไม่เสียค่า API เพิ่ม",
     "https://thanasin-ai-design.streamlit.app/?studio=ai",
     use_container_width=True,
     type="primary",
 )
-st.caption("สร้างภาพ แก้ไขภาพ และดาวน์โหลด PNG ภายในเว็บ ไม่ต้องกรอกรหัสผ่านเว็บไซต์ (ต้องเปิดใช้งาน API ก่อน)")
+st.caption("ใช้ ChatGPT บัญชีเดิมสร้างป้ายโดยไม่เสียค่า API เพิ่ม แล้วนำภาพกลับมาจัดขนาดและดาวน์โหลด PNG")
 
 # One unified homepage entry for both existing image workflows.
 st.link_button(
